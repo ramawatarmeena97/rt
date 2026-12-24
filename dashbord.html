@@ -978,7 +978,7 @@ th{background:#edf2f6}
 
   </div>
 
-  <div class="card"><h3>Voucher Register</h3><div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Debit Ledger</th><th>Credit Ledger</th><th>Amount</th><th>Narration</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>Voucher Register — Receipt / Payment Report</h3><button type="button" class="green" id="exportReceiptPaymentExcel">📥 Receipt &amp; Payment Excel Report</button></div><p class="muted">इस रिपोर्ट में केवल Receipt और Payment Voucher शामिल होंगे।</p><div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Debit Ledger</th><th>Credit Ledger</th><th>Amount</th><th>Narration</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
 
 </section>
 
@@ -1116,7 +1116,7 @@ th{background:#edf2f6}
 
       <div class="row" style="justify-content:flex-end;margin-bottom:8px">
 
-        <button type="button" class="green" id="exportAdvLedgerExcel">📥 Excel Export</button> <button type="button" class="secondary" id="printAdvLedger">🖨️ Print / PDF Export</button>
+        <button type="button" class="green" id="exportAdvancedLedgerExcel">📥 Advanced Ledger Excel Export</button><button type="button" class="secondary" id="printAdvLedger">🖨️ Print / PDF Export</button>
 
       </div>
 
@@ -1260,7 +1260,7 @@ th{background:#edf2f6}
 
   </div><p class="muted">कुल खरीद = Quantity × प्रति सामान खरीद कीमत। Credit खरीद से Cash/Bank balance तुरंत कम नहीं होगा।</p></div>
 
-  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>📋 खरीद रिकॉर्ड</h3><button type="button" class="green" id="exportPurchasesExcel">📥 Purchase Excel Export</button></div><div class="muted">Excel में सभी तारीखों की खरीद डाउनलोड होगी।</div><div class="tablewrap"><table><thead><tr><th>तारीख</th><th>सामान</th><th>Qty</th><th>Rate</th><th>Total</th><th>Supplier</th><th>Mode</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>📋 खरीद रिकॉर्ड</h3><button type="button" class="green" id="exportPurchaseExcel">📥 Purchase Excel Export</button></div><div class="muted">Excel में सभी तारीखों की खरीद डाउनलोड होगी।</div><div class="tablewrap"><table><thead><tr><th>तारीख</th><th>सामान</th><th>Qty</th><th>Rate</th><th>Total</th><th>Supplier</th><th>Mode</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></div>
 
 </section>
 
@@ -2436,26 +2436,47 @@ function exportExcelCSV(filename, headers, rows){
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportSalesExcel(){
-  const rows=allSales.map(x=>[x.dateKey||x.date||"",x.itemName||"",x.quantity??"",x.rate??"",x.total??"",x.customerName||x.customer||"Walk-in",x.paymentMode||""]);
-  exportExcelCSV("Technical_Library_Sales.csv",["Date","Item","Quantity","Rate","Total","Customer","Payment Mode"],rows);
+  const rows=(allSales||[]).map(x=>[x.dateKey||x.date||"",x.itemName||"",Number(x.quantity||0),Number(x.rate||0),Number(x.total||0),x.customerName||x.customer||"",x.paymentMode||"-"]);
+  if(!rows.length){say("कोई Sales रिकॉर्ड उपलब्ध नहीं है।",true);return;}
+  exportExcelCSV("Technical_Library_Sales_Report.csv",["Date","Item","Quantity","Rate","Total","Customer","Payment Mode"],rows);
 }
-function exportPurchasesExcel(){
-  const rows=allPurchases.map(x=>[x.dateKey||x.date||"",x.itemName||"",x.quantity??"",x.rate??"",x.total??"",x.supplier||"",x.paymentMode||""]);
-  exportExcelCSV("Technical_Library_Purchases.csv",["Date","Item","Quantity","Rate","Total","Supplier","Payment Mode"],rows);
+function exportPurchaseExcel(){
+  const rows=(allPurchases||[]).map(x=>[x.dateKey||x.date||"",x.itemName||"",Number(x.quantity||0),Number(x.rate||0),Number(x.total||0),x.supplierName||x.supplier||x.partyName||"",x.paymentMode||"-"]);
+  if(!rows.length){say("कोई Purchase रिकॉर्ड उपलब्ध नहीं है।",true);return;}
+  exportExcelCSV("Technical_Library_Purchase_Report.csv",["Date","Item","Quantity","Rate","Total","Supplier","Payment Mode"],rows);
 }
 function exportLedgerSummaryExcel(){
-  const rows=accountBalances().map(b=>[b.ledger.name,b.ledger.group||"",Math.max(0,b.net),Math.max(0,-b.net),Math.abs(b.net)]);
+  const balances=accountBalances();
+  const rows=balances.map(b=>[b.ledger.name,b.ledger.group||"",Math.max(0,b.net),Math.max(0,-b.net),Math.abs(b.net)]);
+  if(!rows.length){say("कोई Ledger रिकॉर्ड उपलब्ध नहीं है।",true);return;}
   exportExcelCSV("Technical_Library_Ledger_Summary.csv",["Ledger Name","Group","Debit Balance","Credit Balance","Net Balance"],rows);
 }
 function exportAdvancedLedgerExcel(){
-  const st=activeAdvancedLedgerStatement;if(!st){say("पहले Ledger दिखाएँ।",true);return;}
-  const rows=[["Account",st.name],["Account Type",st.type],["Period From",st.from||"Beginning"],["Period To",st.to||"Today"],["Opening Balance",st.opening],["Total Debit",st.totalDr],["Total Credit",st.totalCr],["Closing Balance",st.closing],[],["Date","Particulars","Voucher / Mode","Debit (Dr.)","Credit (Cr.)","Running Balance"],...st.visible.map(x=>[x.date||"",x.desc||"",x.mode||"",x.debit||0,x.credit||0,x.balance||0])];
-  exportExcelCSV("Technical_Library_Party_Ledger.csv",[],rows);
+  const st=activeAdvancedLedgerStatement;
+  if(!st||!Array.isArray(st.visible)){say("पहले Advanced Customer / Supplier Ledger दिखाएँ।",true);return;}
+  const rows=st.visible.map(x=>[x.date||"",x.desc||"",x.mode||"",Number(x.debit||0),Number(x.credit||0),signedDrCr(x.balance)]);
+  rows.push(["TOTAL","","",Number(st.totalDr||0),Number(st.totalCr||0),signedDrCr(st.closing)]);
+  exportExcelCSV("Technical_Library_Advanced_Ledger.csv",["Date","Particulars","Voucher / Mode","Debit","Credit","Running Balance"],rows);
 }
 $("exportSalesExcel")?.addEventListener("click",exportSalesExcel);
-$("exportPurchasesExcel")?.addEventListener("click",exportPurchasesExcel);
+$("exportPurchaseExcel")?.addEventListener("click",exportPurchaseExcel);
 $("exportLedgerSummaryExcel")?.addEventListener("click",exportLedgerSummaryExcel);
-$("exportAdvLedgerExcel")?.addEventListener("click",exportAdvancedLedgerExcel);
+$("exportAdvancedLedgerExcel")?.addEventListener("click",exportAdvancedLedgerExcel);
+
+function exportReceiptPaymentExcel(){
+  const selected=vouchers.filter(v=>["Receipt","Payment"].includes(String(v.type||"").trim()));
+  if(!selected.length){say("कोई Receipt या Payment Voucher उपलब्ध नहीं है।",true);return;}
+  const rows=selected.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))).map(v=>{
+    const isReceipt=v.type==="Receipt";
+    const partyLedger=isReceipt?v.creditLedger:v.debitLedger;
+    return [v.date||"",v.voucherNo||"",v.type||"",partyLedger||"",v.mode||"",isReceipt?Number(v.amount||0):0,isReceipt?0:Number(v.amount||0),v.narration||""];
+  });
+  const totalReceipt=rows.reduce((n,r)=>n+Number(r[5]||0),0);
+  const totalPayment=rows.reduce((n,r)=>n+Number(r[6]||0),0);
+  rows.push([], ["TOTAL","","","","",totalReceipt,totalPayment,""]);
+  exportExcelCSV("Technical_Library_Receipt_Payment_Report.csv",["Date","Voucher No.","Voucher Type","Party / Ledger","Mode","Receipt Amount","Payment Amount","Narration"],rows);
+}
+$("exportReceiptPaymentExcel")?.addEventListener("click",exportReceiptPaymentExcel);
 
 function renderLedgerSummary(){
 
